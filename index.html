@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ใบงานออนไลน์: การสร้างเกม 2D Platformer (RED RUNNER)</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ภาษาไทย Sarabun และ Prompt จาก Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- โหลด Font Awesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            DEFAULT: '#0f2342',
+                            light: '#1a3661',
+                            dark: '#091529',
+                        },
+                        gold: {
+                            DEFAULT: '#d4af37',
+                            light: '#f3e5ab',
+                            dark: '#b5952f',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                        heading: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+        h1, h2, h3, h4, .font-heading {
+            font-family: 'Prompt', sans-serif;
+        }
+        /* สไตล์สำหรับการพิมพ์ (Export PDF / A4) */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                font-size: 13px !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            #summary-view {
+                display: block !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #form-view {
+                display: none !important;
+            }
+            .print-card {
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+                page-break-inside: avoid;
+                margin-bottom: 12px !important;
+            }
+            .print-header {
+                background: #0f2342 !important;
+                color: #ffffff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                border-bottom: 4px solid #d4af37 !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #0f2342;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #d4af37;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification แทน alert() -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none no-print">
+        <div class="bg-navy text-white border-l-4 border-gold px-5 py-3 rounded-lg shadow-xl flex items-center gap-3">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-gold text-xl"></i>
+            <span id="toast-message" class="font-medium text-sm sm:text-base">บันทึกข้อมูลอัตโนมัติแล้ว</span>
+        </div>
+    </div>
+
+    <!-- Modal ยืนยันการล้างข้อมูล -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4 no-print backdrop-blur-sm">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-t-4 border-gold">
+            <div class="flex items-center gap-3 text-navy mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500 text-2xl"></i>
+                <h3 class="font-heading font-semibold text-lg">ยืนยันการล้างข้อมูล</h3>
+            </div>
+            <p class="text-slate-600 mb-6">คุณต้องการล้างคำตอบและข้อมูลนักเรียนที่พิมพ์ไว้ทั้งหมดใช่หรือไม่? ข้อมูลที่บันทึกไว้ในเครื่องจะถูกลบออกทั้งหมด</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-medium transition">
+                    ยกเลิก
+                </button>
+                <button type="button" onclick="executeReset()" class="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 font-medium transition shadow">
+                    ล้างข้อมูลทั้งหมด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sticky Progress Bar (แสดงเฉพาะตอนกรอกฟอร์ม) -->
+    <div id="sticky-bar" class="sticky top-0 z-40 bg-navy/95 backdrop-blur-md text-white shadow-md border-b border-gold/40 no-print">
+        <div class="max-w-4xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs sm:text-sm">
+                <i class="fa-solid fa-floppy-disk text-gold"></i>
+                <span id="save-status" class="text-gold-light">พร้อมบันทึกอัตโนมัติ</span>
+            </div>
+            <div class="flex items-center gap-3 flex-1 sm:flex-initial justify-end max-w-xs w-full">
+                <span id="progress-text" class="text-xs sm:text-sm font-medium whitespace-nowrap">0 / 16 ช่อง (0%)</span>
+                <div class="w-full sm:w-32 bg-navy-light rounded-full h-2.5 overflow-hidden border border-gold/30">
+                    <div id="progress-bar" class="bg-gradient-to-r from-gold-dark via-gold to-gold-light h-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 sm:py-8">
+
+        <!-- Header Card (แสดงทั้งหน้ากรอกและหน้าพิมพ์) -->
+        <header class="print-header bg-gradient-to-br from-navy-dark via-navy to-navy-light text-white rounded-2xl shadow-xl border-b-4 border-gold overflow-hidden mb-6">
+            <div class="p-6 sm:p-8 relative">
+                <!-- Decorative background icon -->
+                <div class="absolute -right-8 -top-8 opacity-10 pointer-events-none no-print">
+                    <i class="fa-solid fa-gamepad text-[180px] text-gold"></i>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+                    <div>
+                        <div class="inline-flex items-center gap-2 bg-gold/20 border border-gold/50 text-gold-light px-3 py-1 rounded-full text-xs sm:text-sm font-medium mb-3">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                            <span>วิทยาลัยเทคนิคกระบี่ | แผนกวิชาเทคโนโลยีสารสนเทศ</span>
+                        </div>
+                        <h1 class="font-heading text-2xl sm:text-3xl font-bold text-white leading-tight">
+                            ใบงานออนไลน์แบบเขียนตอบ
+                        </h1>
+                        <p class="text-gold font-heading text-lg sm:text-xl font-medium mt-1">
+                            เรื่อง: การสร้างเกม 2D Platformer (RED RUNNER)
+                        </p>
+                    </div>
+                    <div class="bg-white/10 border border-gold/40 rounded-xl px-4 py-3 text-center backdrop-blur-sm self-start sm:self-center shrink-0">
+                        <div class="text-xs text-gold-light uppercase tracking-wider">คะแนนเต็ม</div>
+                        <div class="font-heading text-3xl font-bold text-gold leading-none mt-1">20</div>
+                        <div class="text-xs text-slate-200 mt-0.5">คะแนน</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-4 border-t border-white/15 text-sm relative z-10">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-book text-gold w-4 text-center"></i>
+                        <span><strong>รายวิชา:</strong> การสร้างเกมคอมพิวเตอร์ (21901-2009)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-laptop-code text-gold w-4 text-center"></i>
+                        <span><strong>โปรแกรม:</strong> Construct 2 / Construct 3</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-chalkboard-user text-gold w-4 text-center"></i>
+                        <span><strong>ครูผู้สอน:</strong> นางสาวกนกพร รักษาเคน</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- ==================== VIEW 1: ฟอร์มกรอกคำตอบ ==================== -->
+        <div id="form-view">
+            <!-- ข้อมูลนักเรียน -->
+            <section class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 sm:p-6 mb-6">
+                <div class="flex items-center gap-2.5 pb-3 mb-4 border-b border-slate-200">
+                    <div class="w-8 h-8 rounded-lg bg-navy text-gold flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-user-graduate"></i>
+                    </div>
+                    <h2 class="font-heading text-lg font-semibold text-navy">ข้อมูลนักเรียน</h2>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="student_name" class="block text-sm font-medium text-slate-700 mb-1">
+                            ชื่อ-สกุล <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="student_name" data-field="student_name" placeholder="เช่น นายสมชาย ใจดี"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="student_id" class="block text-sm font-medium text-slate-700 mb-1">
+                            รหัสนักเรียน <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="student_id" data-field="student_id" placeholder="เช่น 6721901001"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="student_class" class="block text-sm font-medium text-slate-700 mb-1">
+                            ระดับชั้น/ห้อง <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="student_class" data-field="student_class" placeholder="เช่น ปวช.2/1"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                    </div>
+                </div>
+            </section>
+
+            <!-- คำชี้แจง -->
+            <div class="bg-amber-50 border-l-4 border-gold rounded-r-xl p-4 mb-6 text-sm sm:text-base text-navy flex items-start gap-3">
+                <i class="fa-solid fa-circle-info text-gold-dark text-xl mt-0.5 shrink-0"></i>
+                <div>
+                    <strong class="font-heading">คำชี้แจง:</strong> ให้นักเรียนศึกษาคู่มือการสร้างเกม <strong>RED RUNNER</strong> แล้วพิมพ์คำตอบให้ถูกต้องและสมบูรณ์ครบทั้ง 4 ตอน ระบบจะบันทึกคำตอบให้อัตโนมัติระหว่างพิมพ์ เมื่อทำเสร็จให้กดปุ่ม <strong>"ตรวจสอบและสรุปคำตอบ / ส่งใบงาน"</strong> ด้านล่าง
+                </div>
+            </div>
+
+            <!-- ตอนที่ 1 -->
+            <section class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mb-6">
+                <div class="bg-navy text-white px-5 sm:px-6 py-3.5 flex items-center justify-between border-b-2 border-gold">
+                    <h2 class="font-heading text-base sm:text-lg font-semibold flex items-center gap-2">
+                        <span class="bg-gold text-navy px-2.5 py-0.5 rounded-md text-sm font-bold">ตอนที่ 1</span>
+                        การตั้งค่าปุ่มและระบบควบคุมหน้าเมนูเกม (Main Menu UI)
+                    </h2>
+                    <span class="text-gold-light text-xs sm:text-sm font-medium whitespace-nowrap ml-2">(4 คะแนน)</span>
+                </div>
+                <div class="p-5 sm:p-6 space-y-6">
+                    <!-- 1.1 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">1.1</span> จงระบุออบเจ็กต์ (Object) 2 ชนิด ที่ต้องเพิ่มเข้ามาในโปรเจกต์เพื่อรองรับการแตะหน้าจอและการปิดหน้าต่างเกม
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">1 คะแนน</span>
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">ออบเจ็กต์ชนิดที่ 1</label>
+                                <input type="text" data-answer="q1_1_a" placeholder="พิมพ์ชื่อออบเจ็กต์ที่ 1..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">ออบเจ็กต์ชนิดที่ 2</label>
+                                <input type="text" data-answer="q1_1_b" placeholder="พิมพ์ชื่อออบเจ็กต์ที่ 2..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- 1.2 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">1.2</span> จากคู่มือ หน้าเมนูหลักมีปุ่มควบคุมหลัก 2 ปุ่ม จงเติมคำสั่งในตาราง Event Sheet ให้สมบูรณ์
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">2 คะแนน</span>
+                        </p>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-sm text-left border-collapse">
+                                <thead class="bg-slate-100 text-navy font-heading">
+                                    <tr>
+                                        <th class="px-3 py-2.5 border-b border-slate-200 text-center w-14">ลำดับ</th>
+                                        <th class="px-4 py-2.5 border-b border-slate-200">เงื่อนไข (Condition)</th>
+                                        <th class="px-4 py-2.5 border-b border-slate-200">การกระทำ (Action)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200">
+                                    <tr>
+                                        <td class="px-3 py-3 text-center font-bold text-navy bg-slate-50">1</td>
+                                        <td class="px-4 py-3 font-medium text-slate-700">
+                                            Touch <i class="fa-solid fa-arrow-right text-gold mx-1"></i> On tap gesture on <span class="bg-navy/10 text-navy px-1.5 py-0.5 rounded font-mono text-xs">btnplay</span>
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                                                <span class="text-xs font-mono text-slate-600 shrink-0">System &rarr;</span>
+                                                <input type="text" data-answer="q1_2_play" placeholder="เติมคำสั่ง Action..."
+                                                    class="w-full px-3 py-1.5 rounded-lg border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-3 py-3 text-center font-bold text-navy bg-slate-50">2</td>
+                                        <td class="px-4 py-3 font-medium text-slate-700">
+                                            Touch <i class="fa-solid fa-arrow-right text-gold mx-1"></i> On tap gesture on <span class="bg-navy/10 text-navy px-1.5 py-0.5 rounded font-mono text-xs">btnExit</span>
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                                                <span class="text-xs font-mono text-slate-600 shrink-0">Browser &rarr;</span>
+                                                <input type="text" data-answer="q1_2_exit" placeholder="เติมคำสั่ง Action..."
+                                                    class="w-full px-3 py-1.5 rounded-lg border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- 1.3 -->
+                    <div>
+                        <label class="block font-medium text-slate-800 mb-2">
+                            <span class="text-navy font-bold">1.3</span> ข้อควรระวังสำคัญในการตั้งชื่อออบเจ็กต์ (เช่น btnplay, btnExit) และชื่อ Layout ปลายทางคืออะไร
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">1 คะแนน</span>
+                        </label>
+                        <textarea rows="2" data-answer="q1_3" placeholder="พิมพ์คำตอบของคุณ..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition resize-y"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ตอนที่ 2 -->
+            <section class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mb-6">
+                <div class="bg-navy text-white px-5 sm:px-6 py-3.5 flex items-center justify-between border-b-2 border-gold">
+                    <h2 class="font-heading text-base sm:text-lg font-semibold flex items-center gap-2">
+                        <span class="bg-gold text-navy px-2.5 py-0.5 rounded-md text-sm font-bold">ตอนที่ 2</span>
+                        การสร้างระบบฉากเล่นเกมและการชนวัตถุ (Gameplay Layout)
+                    </h2>
+                    <span class="text-gold-light text-xs sm:text-sm font-medium whitespace-nowrap ml-2">(6 คะแนน)</span>
+                </div>
+                <div class="p-5 sm:p-6 space-y-6">
+                    <!-- 2.1 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">2.1</span> จงระบุพฤติกรรม (Behavior) ที่ต้องกำหนดให้แก่ออบเจ็กต์ต่อไปนี้ในฉากเล่นเกม
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">2 คะแนน</span>
+                        </p>
+                        <div class="space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="text-sm font-medium text-slate-700 sm:w-1/2">
+                                    <strong class="text-navy">Player1</strong> (ตัวละครผู้เล่น) กำหนด Behavior เป็น:
+                                </span>
+                                <input type="text" data-answer="q2_1_player" placeholder="พิมพ์ชื่อ Behavior..."
+                                    class="sm:w-1/2 px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="text-sm font-medium text-slate-700 sm:w-1/2">
+                                    <strong class="text-navy">grass platforms / wooden crates</strong> (พื้นดินและกล่องไม้):
+                                </span>
+                                <input type="text" data-answer="q2_1_solid" placeholder="พิมพ์ชื่อ Behavior..."
+                                    class="sm:w-1/2 px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- 2.2 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">2.2</span> จงเขียนผลลัพธ์ (Action) ที่เกิดขึ้นเมื่อตัวละครผู้เล่นชนวัตถุแต่ละชนิดในด่านที่ 1 (game)
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">4 คะแนน</span>
+                        </p>
+                        <div class="grid grid-cols-1 gap-3">
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    <i class="fa-solid fa-coins text-amber-500 mr-1"></i> เมื่อ <strong class="text-navy">Player1</strong> ชนกับ <strong class="text-navy">coin</strong> &rarr; ระบบจะสั่งให้:
+                                </label>
+                                <input type="text" data-answer="q2_2_coin" placeholder="เช่น coin -> Destroy (ทำลายเหรียญ)"
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    <i class="fa-solid fa-treasure-chest text-amber-700 mr-1"></i><i class="fa-solid fa-box-open text-amber-700 mr-1"></i> เมื่อ <strong class="text-navy">Player1</strong> ชนกับ <strong class="text-navy">Target</strong> &rarr; ระบบจะสั่งให้:
+                                </label>
+                                <input type="text" data-answer="q2_2_target" placeholder="พิมพ์ผลลัพธ์ Action..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    <i class="fa-solid fa-burst text-red-500 mr-1"></i> เมื่อ <strong class="text-navy">Player1</strong> ชนกับ <strong class="text-navy">Enemy</strong> &rarr; ระบบจะสั่งให้:
+                                </label>
+                                <input type="text" data-answer="q2_2_enemy" placeholder="พิมพ์ผลลัพธ์ Action..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    <i class="fa-solid fa-water text-blue-500 mr-1"></i> เมื่อ <strong class="text-navy">Player1</strong> ชนกับ <strong class="text-navy">TiledBackground</strong> (ตกน้ำ/ตกฉาก) &rarr; ระบบจะสั่งให้:
+                                </label>
+                                <input type="text" data-answer="q2_2_water" placeholder="พิมพ์ผลลัพธ์ Action..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ตอนที่ 3 -->
+            <section class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mb-6">
+                <div class="bg-navy text-white px-5 sm:px-6 py-3.5 flex items-center justify-between border-b-2 border-gold">
+                    <h2 class="font-heading text-base sm:text-lg font-semibold flex items-center gap-2">
+                        <span class="bg-gold text-navy px-2.5 py-0.5 rounded-md text-sm font-bold">ตอนที่ 3</span>
+                        การตั้งค่าด่านที่ 2 และเงื่อนไขชนะเกม (Level 2 Layout)
+                    </h2>
+                    <span class="text-gold-light text-xs sm:text-sm font-medium whitespace-nowrap ml-2">(5 คะแนน)</span>
+                </div>
+                <div class="p-5 sm:p-6 space-y-6">
+                    <!-- 3.1 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">3.1</span> ในด่านที่ 2 (game2) มีการเพิ่มความท้าทายและปรับเปลี่ยนองค์ประกอบต่างจากด่านที่ 1 อย่างไรบ้าง (ตอบอย่างน้อย 2 ข้อ)
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">2 คะแนน</span>
+                        </p>
+                        <div class="space-y-3">
+                            <div class="flex items-start gap-2">
+                                <span class="w-6 h-6 rounded-full bg-navy/10 text-navy font-bold text-xs flex items-center justify-center shrink-0 mt-2">1</span>
+                                <input type="text" data-answer="q3_1_a" placeholder="ข้อที่ 1..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                            </div>
+                            <div class="flex items-start gap-2">
+                                <span class="w-6 h-6 rounded-full bg-navy/10 text-navy font-bold text-xs flex items-center justify-center shrink-0 mt-2">2</span>
+                                <input type="text" data-answer="q3_1_b" placeholder="ข้อที่ 2..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- 3.2 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">3.2</span> อธิบายความแตกต่างของคำสั่ง (Action) เมื่อ Player1 ชนศัตรู (Enemy) ระหว่างด่านที่ 1 และด่านที่ 2
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">2 คะแนน</span>
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <label class="block text-xs font-semibold text-navy mb-1">ด่านที่ 1 (game) เมื่อชน Enemy:</label>
+                                <textarea rows="2" data-answer="q3_2_l1" placeholder="พิมพ์คำสั่งและอธิบาย..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition"></textarea>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <label class="block text-xs font-semibold text-navy mb-1">ด่านที่ 2 (game2) เมื่อชน Enemy:</label>
+                                <textarea rows="2" data-answer="q3_2_l2" placeholder="พิมพ์คำสั่งและอธิบาย..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- 3.3 -->
+                    <div>
+                        <label class="block font-medium text-slate-800 mb-2">
+                            <span class="text-navy font-bold">3.3</span> ในด่านที่ 2 เมื่อ Player1 ชนกับหีบสมบัติเป้าหมาย (Target) จะต้องใช้คำสั่งใดเพื่อเข้าสู่หน้าชนะเกม
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">1 คะแนน</span>
+                        </label>
+                        <input type="text" data-answer="q3_3" placeholder="เช่น System -> ..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition">
+                    </div>
+                </div>
+            </section>
+
+            <!-- ตอนที่ 4 -->
+            <section class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mb-8">
+                <div class="bg-navy text-white px-5 sm:px-6 py-3.5 flex items-center justify-between border-b-2 border-gold">
+                    <h2 class="font-heading text-base sm:text-lg font-semibold flex items-center gap-2">
+                        <span class="bg-gold text-navy px-2.5 py-0.5 rounded-md text-sm font-bold">ตอนที่ 4</span>
+                        การออกแบบหน้าจอชนะเกม (YOUWIN Layout)
+                    </h2>
+                    <span class="text-gold-light text-xs sm:text-sm font-medium whitespace-nowrap ml-2">(5 คะแนน)</span>
+                </div>
+                <div class="p-5 sm:p-6 space-y-6">
+                    <!-- 4.1 -->
+                    <div>
+                        <p class="font-medium text-slate-800 mb-3">
+                            <span class="text-navy font-bold">4.1</span> จงอธิบายหน้าที่การทำงานของปุ่มควบคุมทั้ง 3 ปุ่มที่อยู่มุมขวาบนของหน้าจอชนะเกม (you win)
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">3 คะแนน</span>
+                        </p>
+                        <div class="space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="text-sm font-medium text-navy sm:w-52 shrink-0 flex items-center gap-2">
+                                    <span class="w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-house"></i></span>
+                                    ปุ่มบ้าน (Home Button)
+                                </span>
+                                <input type="text" data-answer="q4_1_home" placeholder="อธิบายหน้าที่การทำงาน..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="text-sm font-medium text-navy sm:w-52 shrink-0 flex items-center gap-2">
+                                    <span class="w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-rotate-right"></i></span>
+                                    ปุ่มวนซ้ำ (Restart / Replay)
+                                </span>
+                                <input type="text" data-answer="q4_1_replay" placeholder="อธิบายหน้าที่การทำงาน..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="text-sm font-medium text-navy sm:w-52 shrink-0 flex items-center gap-2">
+                                    <span class="w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></span>
+                                    ปุ่มกากบาท (Exit Button)
+                                </span>
+                                <input type="text" data-answer="q4_1_exit" placeholder="อธิบายหน้าที่การทำงาน..."
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none text-sm transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- 4.2 -->
+                    <div>
+                        <label class="block font-medium text-slate-800 mb-2">
+                            <span class="text-navy font-bold">4.2</span> ก่อนส่งออกเกม (Export) หรือส่งงาน นักเรียนควรตรวจสอบการทำงานของระบบอย่างไรบ้าง เพื่อให้แน่ใจว่าเกมไม่มีจุดติดขัด
+                            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full ml-1 font-normal">2 คะแนน</span>
+                        </label>
+                        <textarea rows="3" data-answer="q4_2" placeholder="พิมพ์คำอธิบายขั้นตอนการตรวจสอบก่อนส่งออกเกม..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-gold/40 outline-none transition resize-y"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Action Buttons ด้านล่างฟอร์ม -->
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-md border border-slate-200">
+                <button type="button" onclick="openResetModal()" class="w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-300 text-slate-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 font-medium transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>ล้างข้อมูลที่กรอก</span>
+                </button>
+                <button type="button" onclick="showSummary()" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-navy to-navy-light hover:from-navy-dark hover:to-navy text-white font-heading font-semibold text-base shadow-lg border-b-4 border-gold transition transform active:scale-95 flex items-center justify-center gap-2.5">
+                    <i class="fa-solid fa-paper-plane text-gold"></i>
+                    <span>ตรวจสอบและสรุปคำตอบ / ส่งใบงาน</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== VIEW 2: หน้าสรุปคำตอบและส่งงาน ==================== -->
+        <div id="summary-view" class="hidden">
+            <!-- ข้อความแนะนำการส่งงาน (ซ่อนตอนพิมพ์) -->
+            <div class="bg-emerald-50 border-l-4 border-emerald-500 rounded-r-xl p-4 mb-6 text-emerald-900 no-print shadow-sm">
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-2xl mt-0.5 shrink-0"></i>
+                    <div>
+                        <h3 class="font-heading font-semibold text-base">สรุปใบงานเรียบร้อยแล้ว!</h3>
+                        <p class="text-sm mt-1">
+                            เมื่อทำเสร็จเรียบร้อยแล้ว นักเรียนสามารถกดปุ่ม <strong>"ดาวน์โหลดใบงานเป็น PDF (พิมพ์)"</strong> หรือกด <strong>"คัดลอกคำตอบทั้งหมด"</strong> เพื่อนำไปวางส่งให้ <strong>ครูอ้อม</strong> ใน LINE หรือ Google Classroom ได้เลยครับ
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ปุ่มจัดการด้านบน (ซ่อนตอนพิมพ์) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6 no-print">
+                <button type="button" onclick="window.print()" class="px-4 py-3 rounded-xl bg-navy text-white hover:bg-navy-light font-medium shadow-md border-b-2 border-gold flex items-center justify-center gap-2 transition text-sm">
+                    <i class="fa-solid fa-print text-gold"></i>
+                    <span>บันทึก PDF / พิมพ์</span>
+                </button>
+                <button type="button" onclick="downloadTxt()" class="px-4 py-3 rounded-xl bg-amber-600 text-white hover:bg-amber-700 font-medium shadow-md flex items-center justify-center gap-2 transition text-sm">
+                    <i class="fa-solid fa-file-arrow-down"></i>
+                    <span>ดาวน์โหลด (.txt)</span>
+                </button>
+                <button type="button" onclick="copyAllAnswers()" class="px-4 py-3 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-medium shadow-md flex items-center justify-center gap-2 transition text-sm">
+                    <i class="fa-solid fa-copy"></i>
+                    <span>คัดลอกคำตอบทั้งหมด</span>
+                </button>
+                <button type="button" onclick="backToForm()" class="px-4 py-3 rounded-xl bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 font-medium shadow-sm flex items-center justify-center gap-2 transition text-sm">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>กลับไปแก้ไขคำตอบ</span>
+                </button>
+            </div>
+
+            <!-- เนื้อหาสรุปใบงาน (สำหรับแสดงและพิมพ์ A4) -->
+            <div id="summary-content" class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 sm:p-8 print-card">
+                <!-- ข้อมูลนักเรียน -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 print-card">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                        <div><span class="text-slate-500">ชื่อ-สกุล:</span> <strong id="sum_name" class="text-navy">-</strong></div>
+                        <div><span class="text-slate-500">รหัสนักเรียน:</span> <strong id="sum_id" class="text-navy">-</strong></div>
+                        <div><span class="text-slate-500">ระดับชั้น/ห้อง:</span> <strong id="sum_class" class="text-navy">-</strong></div>
+                    </div>
+                    <div class="text-xs text-slate-400 mt-2 pt-2 border-t border-slate-200 flex justify-between">
+                        <span>วันที่ส่ง: <span id="sum_date"></span></span>
+                        <span>ช่องสำหรับกรอกคะแนน (ครูผู้สอน): ________ / 20 คะแนน</span>
+                    </div>
+                </div>
+
+                <!-- รายการคำตอบจะถูกสร้างด้วย JavaScript -->
+                <div id="summary-answers-list" class="space-y-5"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-navy-dark text-slate-300 text-center py-4 text-xs sm:text-sm border-t border-gold/30 mt-8 no-print">
+        <p>แผนกวิชาเทคโนโลยีสารสนเทศ วิทยาลัยเทคนิคกระบี่ | รายวิชาการสร้างเกมคอมพิวเตอร์ (21901-2009)</p>
+        <p class="text-gold-light/80 mt-0.5">ครูผู้สอน: นางสาวกนกพร รักษาเคน (ครูอ้อม)</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        const STORAGE_KEY = 'red_runner_worksheet_krabi_v1';
+        const ANSWER_FIELDS = [
+            'q1_1_a', 'q1_1_b', 'q1_2_play', 'q1_2_exit', 'q1_3',
+            'q2_1_player', 'q2_1_solid', 'q2_2_coin', 'q2_2_target', 'q2_2_enemy', 'q2_2_water',
+            'q3_1_a', 'q3_1_b', 'q3_2_l1', 'q3_2_l2', 'q3_3',
+            'q4_1_home', 'q4_1_replay', 'q4_1_exit', 'q4_2'
+        ];
+        const INFO_FIELDS = ['student_name', 'student_id', 'student_class'];
+
+        // โครงสร้างคำถามสำหรับหน้าสรุปและส่งออก .txt / copy
+        const SUMMARY_SECTIONS = [
+            {
+                title: 'ตอนที่ 1: การตั้งค่าปุ่มและระบบควบคุมหน้าเมนูเกม (Main Menu UI) (4 คะแนน)',
+                items: [
+                    { label: '1.1 ออบเจ็กต์ (Object) 2 ชนิด (แตะหน้าจอ / ปิดหน้าต่าง)', keys: ['q1_1_a', 'q1_1_b'], format: (d) => `1) ${d.q1_1_a || '-'}  |  2) ${d.q1_1_b || '-'}` },
+                    { label: '1.2 คำสั่ง Event Sheet หน้าเมนูหลัก', keys: ['q1_2_play', 'q1_2_exit'], format: (d) => `ปุ่ม btnplay: System -> ${d.q1_2_play || '-'}  |  ปุ่ม btnExit: Browser -> ${d.q1_2_exit || '-'}` },
+                    { label: '1.3 ข้อควรระวังในการตั้งชื่อออบเจ็กต์และ Layout', keys: ['q1_3'], format: (d) => d.q1_3 || '-' }
+                ]
+            },
+            {
+                title: 'ตอนที่ 2: การสร้างระบบฉากเล่นเกมและการชนวัตถุ (Gameplay Layout) (6 คะแนน)',
+                items: [
+                    { label: '2.1 พฤติกรรม (Behavior) ของออบเจ็กต์', keys: ['q2_1_player', 'q2_1_solid'], format: (d) => `Player1: ${d.q2_1_player || '-'}  |  grass platforms / wooden crates: ${d.q2_1_solid || '-'}` },
+                    { label: '2.2 ผลลัพธ์ (Action) เมื่อชนวัตถุในด่านที่ 1 (game)', keys: ['q2_2_coin', 'q2_2_target', 'q2_2_enemy', 'q2_2_water'], format: (d) => `• ชน coin: ${d.q2_2_coin || '-'}\n• ชน Target: ${d.q2_2_target || '-'}\n• ชน Enemy: ${d.q2_2_enemy || '-'}\n• ชน TiledBackground: ${d.q2_2_water || '-'}` }
+                ]
+            },
+            {
+                title: 'ตอนที่ 3: การตั้งค่าด่านที่ 2 และเงื่อนไขชนะเกม (Level 2 Layout) (5 คะแนน)',
+                items: [
+                    { label: '3.1 การเพิ่มความท้าทายและองค์ประกอบในด่านที่ 2', keys: ['q3_1_a', 'q3_1_b'], format: (d) => `1) ${d.q3_1_a || '-'}\n2) ${d.q3_1_b || '-'}` },
+                    { label: '3.2 ความแตกต่างเมื่อ Player1 ชน Enemy', keys: ['q3_2_l1', 'q3_2_l2'], format: (d) => `• ด่านที่ 1: ${d.q3_2_l1 || '-'}\n• ด่านที่ 2: ${d.q3_2_l2 || '-'}` },
+                    { label: '3.3 คำสั่งเมื่อชน Target ในด่านที่ 2', keys: ['q3_3'], format: (d) => d.q3_3 || '-' }
+                ]
+            },
+            {
+                title: 'ตอนที่ 4: การออกแบบหน้าจอชนะเกม (YOUWIN Layout) (5 คะแนน)',
+                items: [
+                    { label: '4.1 หน้าที่ของปุ่มควบคุมทั้ง 3 ปุ่ม', keys: ['q4_1_home', 'q4_1_replay', 'q4_1_exit'], format: (d) => `• ปุ่มบ้าน (Home): ${d.q4_1_home || '-'}\n• ปุ่มวนซ้ำ (Restart/Replay): ${d.q4_1_replay || '-'}\n• ปุ่มกากบาท (Exit): ${d.q4_1_exit || '-'}` },
+                    { label: '4.2 การตรวจสอบการทำงานก่อนส่งออกเกม (Export)', keys: ['q4_2'], format: (d) => d.q4_2 || '-' }
+                ]
+            }
+        ];
+
+        // Toast Helper
+        let toastTimer;
+        function showToast(message, iconClass = 'fa-circle-check text-gold') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+            msgEl.textContent = message;
+            iconEl.className = `fa-solid ${iconClass} text-xl`;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // โหลดข้อมูลจาก localStorage
+        function loadSavedData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+
+                INFO_FIELDS.forEach(field => {
+                    const el = document.querySelector(`[data-field="${field}"]`);
+                    if (el && data[field]) el.value = data[field];
+                });
+                ANSWER_FIELDS.forEach(field => {
+                    const el = document.querySelector(`[data-answer="${field}"]`);
+                    if (el && data[field]) el.value = data[field];
+                });
+                updateProgress();
+            } catch (e) {
+                console.error('Load error:', e);
+            }
+        }
+
+        // เก็บข้อมูลทั้งหมดจากฟอร์ม
+        function collectData() {
+            const data = {};
+            INFO_FIELDS.forEach(field => {
+                const el = document.querySelector(`[data-field="${field}"]`);
+                data[field] = el ? el.value.trim() : '';
+            });
+            ANSWER_FIELDS.forEach(field => {
+                const el = document.querySelector(`[data-answer="${field}"]`);
+                data[field] = el ? el.value.trim() : '';
+            });
+            return data;
+        }
+
+        // บันทึกลง localStorage อัตโนมัติ
+        let saveDebounce;
+        function saveData() {
+            const statusEl = document.getElementById('save-status');
+            statusEl.textContent = 'กำลังบันทึก...';
+            clearTimeout(saveDebounce);
+            saveDebounce = setTimeout(() => {
+                try {
+                    const data = collectData();
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    const now = new Date();
+                    const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                    statusEl.textContent = `บันทึกอัตโนมัติแล้ว (${timeStr})`;
+                } catch (e) {
+                    statusEl.textContent = 'บันทึกไม่สำเร็จ';
+                }
+            }, 300);
+            updateProgress();
+        }
+
+        // อัปเดตแถบความคืบหน้า (Progress Bar)
+        function updateProgress() {
+            const total = ANSWER_FIELDS.length;
+            let filled = 0;
+            ANSWER_FIELDS.forEach(field => {
+                const el = document.querySelector(`[data-answer="${field}"]`);
+                if (el && el.value.trim().length > 0) filled++;
+            });
+            const percent = Math.round((filled / total) * 100);
+            document.getElementById('progress-text').textContent = `${filled} / ${total} ช่อง (${percent}%)`;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+        }
+
+        // แสดงหน้าสรุปคำตอบ
+        function showSummary() {
+            const data = collectData();
+            if (!data.student_name || !data.student_id || !data.student_class) {
+                showToast('กรุณากรอกชื่อ-สกุล รหัสนักเรียน และระดับชั้นให้ครบก่อนนะครับ', 'fa-circle-exclamation text-amber-400');
+                document.getElementById('student_name').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+
+            // เติมข้อมูลนักเรียนในหน้าสรุป
+            document.getElementById('sum_name').textContent = data.student_name;
+            document.getElementById('sum_id').textContent = data.student_id;
+            document.getElementById('sum_class').textContent = data.student_class;
+            document.getElementById('sum_date').textContent = new Date().toLocaleString('th-TH', {
+                year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+
+            // สร้าง HTML สรุปคำตอบ
+            const container = document.getElementById('summary-answers-list');
+            container.innerHTML = '';
+
+            SUMMARY_SECTIONS.forEach(section => {
+                const secDiv = document.createElement('div');
+                secDiv.className = 'print-card border border-slate-200 rounded-xl overflow-hidden';
+
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'bg-navy text-white px-4 py-2 font-heading font-medium text-sm border-b-2 border-gold';
+                headerDiv.textContent = section.title;
+                secDiv.appendChild(headerDiv);
+
+                const bodyDiv = document.createElement('div');
+                bodyDiv.className = 'p-4 space-y-3 bg-white';
+
+                section.items.forEach(item => {
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = 'text-sm border-b border-slate-100 last:border-0 pb-2.5 last:pb-0';
+                    const answerText = item.format(data);
+                    itemDiv.innerHTML = `
+                        <div class="font-semibold text-navy mb-1">${item.label}</div>
+                        <div class="text-slate-700 whitespace-pre-line pl-3 border-l-2 border-gold/70 bg-slate-50/70 py-1.5 px-2.5 rounded-r">${escapeHtml(answerText)}</div>
+                    `;
+                    bodyDiv.appendChild(itemDiv);
+                });
+
+                secDiv.appendChild(bodyDiv);
+                container.appendChild(secDiv);
+            });
+
+            document.getElementById('form-view').classList.add('hidden');
+            document.getElementById('sticky-bar').classList.add('hidden');
+            document.getElementById('summary-view').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function backToForm() {
+            document.getElementById('summary-view').classList.add('hidden');
+            document.getElementById('sticky-bar').classList.remove('hidden');
+            document.getElementById('form-view').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // สร้างข้อความล้วนสำหรับ .txt และ Copy
+        function buildPlainText() {
+            const d = collectData();
+            let lines = [];
+            lines.push('==================================================');
+            lines.push('ใบงานออนไลน์แบบเขียนตอบ: การสร้างเกม 2D Platformer (RED RUNNER)');
+            lines.push('รายวิชา: การสร้างเกมคอมพิวเตอร์ (21901-2009) | คะแนนเต็ม 20 คะแนน');
+            lines.push('วิทยาลัยเทคนิคกระบี่ แผนกวิชาเทคโนโลยีสารสนเทศ');
+            lines.push('ครูผู้สอน: นางสาวกนกพร รักษาเคน (ครูอ้อม)');
+            lines.push('==================================================');
+            lines.push(`ชื่อ-สกุล: ${d.student_name}`);
+            lines.push(`รหัสนักเรียน: ${d.student_id}`);
+            lines.push(`ระดับชั้น/ห้อง: ${d.student_class}`);
+            lines.push(`วันที่ส่ง: ${new Date().toLocaleString('th-TH')}`);
+            lines.push('==================================================\n');
+
+            SUMMARY_SECTIONS.forEach(sec => {
+                lines.push(`[${sec.title}]`);
+                sec.items.forEach(item => {
+                    lines.push(`${item.label}`);
+                    lines.push(item.format(d));
+                    lines.push('');
+                });
+                lines.push('--------------------------------------------------');
+            });
+            return lines.join('\n');
+        }
+
+        // ดาวน์โหลดเป็นไฟล์ .txt
+        function downloadTxt() {
+            const d = collectData();
+            const text = buildPlainText();
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ใบงาน_RED_RUNNER_${d.student_id || 'student'}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์ .txt เรียบร้อยแล้ว');
+        }
+
+        // คัดลอกคำตอบทั้งหมด (ใช้ execCommand เพื่อรองรับ iFrame)
+        function copyAllAnswers() {
+            const text = buildPlainText();
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('คัดลอกคำตอบทั้งหมดแล้ว นำไปวางส่งใน LINE / Classroom ได้เลย!');
+            } catch (err) {
+                showToast('ไม่สามารถคัดลอกได้ กรุณาใช้ปุ่มดาวน์โหลด (.txt)', 'fa-circle-xmark text-red-400');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // จัดการ Modal ล้างข้อมูล
+        function openResetModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeResetModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function executeReset() {
+            localStorage.removeItem(STORAGE_KEY);
+            document.querySelectorAll('input, textarea').forEach(el => el.value = '');
+            updateProgress();
+            closeResetModal();
+            document.getElementById('save-status').textContent = 'ล้างข้อมูลเรียบร้อยแล้ว';
+            showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+        }
+
+        // Event Listeners
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedData();
+            document.querySelectorAll('input, textarea').forEach(el => {
+                el.addEventListener('input', saveData);
+            });
+        });
+    </script>
+</body>
+</html>
